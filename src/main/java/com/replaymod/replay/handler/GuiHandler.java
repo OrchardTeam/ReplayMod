@@ -4,6 +4,7 @@ import net.minecraftforge.fml.common.eventhandler.EventPriority;
 import net.minecraftforge.fml.common.eventhandler.EventListener;
 import net.minecraftforge.fml.common.eventhandler.Event;
 import com.replaymod.core.SettingsRegistry;
+import com.replaymod.eagler.VanillaButton;
 import com.replaymod.replay.ReplayModReplay;
 import com.replaymod.replay.Setting;
 import com.replaymod.replay.gui.screen.GuiReplayViewer;
@@ -84,7 +85,7 @@ public class GuiHandler implements EventListener {
             for (GuiButton button : new ArrayList<>(buttonList)) {
                 // The options button shares its row with the one that was just removed
                 if (openToLan != null && button.id == BUTTON_OPTIONS) {
-                    buttonList.add(new GuiButton(BUTTON_SHOW_HUD, openToLan.xPosition, button.yPosition,
+                    buttonList.add(new VanillaButton(BUTTON_SHOW_HUD, openToLan.xPosition, button.yPosition,
                             openToLan.width, 20, getHudLabel()));
                 }
             }

@@ -1,6 +1,7 @@
 package com.replaymod.recording.gui;
 
 import com.replaymod.core.ReplayMod;
+import com.replaymod.eagler.VanillaButton;
 import com.replaymod.editor.gui.MarkerProcessor;
 import com.replaymod.recording.packet.PacketListener;
 import net.minecraft.client.gui.GuiButton;
@@ -85,8 +86,8 @@ public class GuiRecordingControls implements EventListener {
             }
         }
         y += 20 + 4;
-        event.buttonList.add(buttonPauseResume = new GuiButton(BUTTON_PAUSE_RESUME, event.gui.width / 2 - 100, y, 98, 20, ""));
-        event.buttonList.add(buttonStartStop = new GuiButton(BUTTON_START_STOP, event.gui.width / 2 + 2, y, 98, 20, ""));
+        event.buttonList.add(buttonPauseResume = new VanillaButton(BUTTON_PAUSE_RESUME, event.gui.width / 2 - 100, y, 98, 20, ""));
+        event.buttonList.add(buttonStartStop = new VanillaButton(BUTTON_START_STOP, event.gui.width / 2 + 2, y, 98, 20, ""));
         updateState();
     }
 
