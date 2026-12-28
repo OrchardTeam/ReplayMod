@@ -4,6 +4,7 @@ import com.replaymod.core.SettingsRegistry;
 
 public final class Setting<T> extends SettingsRegistry.SettingKeys<T> {
     public static final Setting<Boolean> SHOW_CHAT = make("showChat", "showchat", true);
+    public static final Setting<Boolean> SHOW_HUD = make("showHud", "showhud", false);
     public static final Setting<Boolean> SHOW_SERVER_IPS = new Setting<>("showServerIPs", true);
     public static final SettingsRegistry.MultipleChoiceSettingKeys<String> CAMERA =
             new SettingsRegistry.MultipleChoiceSettingKeys<>(
@@ -21,5 +22,5 @@ public final class Setting<T> extends SettingsRegistry.SettingKeys<T> {
         super("replay", key, null, defaultValue);
     }
 
-    public static final SettingsRegistry.SettingKey<?>[] ALL = {SHOW_CHAT, SHOW_SERVER_IPS, CAMERA};
+    public static final SettingsRegistry.SettingKey<?>[] ALL = {SHOW_CHAT, SHOW_HUD, SHOW_SERVER_IPS, CAMERA};
 }

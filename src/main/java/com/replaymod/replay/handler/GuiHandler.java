@@ -3,7 +3,9 @@ package com.replaymod.replay.handler;
 import net.minecraftforge.fml.common.eventhandler.EventPriority;
 import net.minecraftforge.fml.common.eventhandler.EventListener;
 import net.minecraftforge.fml.common.eventhandler.Event;
+import com.replaymod.core.SettingsRegistry;
 import com.replaymod.replay.ReplayModReplay;
+import com.replaymod.replay.Setting;
 import com.replaymod.replay.gui.screen.GuiReplayViewer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiButton;
@@ -29,6 +31,7 @@ public class GuiHandler implements EventListener {
 
     private static final int BUTTON_REPLAY_VIEWER = 17890234;
     private static final int BUTTON_EXIT_REPLAY = 17890235;
+    private static final int BUTTON_SHOW_HUD = 17890238;
 
     private static final Minecraft mc = Minecraft.getMinecraft();
 
@@ -78,10 +81,11 @@ public class GuiHandler implements EventListener {
                 moveAllButtonsDirectlyBelowUpwards(buttonList, achievements.yPosition,
                         achievements.xPosition, stats.xPosition + stats.width);
             }
-            for (GuiButton button : buttonList) {
+            for (GuiButton button : new ArrayList<>(buttonList)) {
                 // The options button shares its row with the one that was just removed
                 if (openToLan != null && button.id == BUTTON_OPTIONS) {
-                    button.width = openToLan.xPosition + openToLan.width - button.xPosition;
+                    buttonList.add(new GuiButton(BUTTON_SHOW_HUD, openToLan.xPosition, button.yPosition,
+                            openToLan.width, 20, getHudLabel()));
                 }
             }
         }
@@ -100,6 +104,11 @@ public class GuiHandler implements EventListener {
                 button.yPosition -= 24;
             }
         }
+    }
+
+    private String getHudLabel() {
+        boolean show = mod.getCore().getSettingsRegistry().get(Setting.SHOW_HUD);
+        return I18n.format("replaymod.gui.showhud", I18n.format(show ? "options.on" : "options.off"));
     }
 
     public void injectIntoMainMenu(GuiScreenEvent.InitGuiEvent event) {
@@ -139,6 +148,12 @@ public class GuiHandler implements EventListener {
         }
 
         if (event.gui instanceof GuiIngameMenu && mod.getReplayHandler() != null) {
+            if (event.button.id == BUTTON_SHOW_HUD) {
+                SettingsRegistry settings = mod.getCore().getSettingsRegistry();
+                settings.set(Setting.SHOW_HUD, !settings.get(Setting.SHOW_HUD));
+                settings.save();
+                event.button.displayString = getHudLabel();
+            }
             if (event.button.id == BUTTON_EXIT_REPLAY) {
                 event.button.enabled = false;
                 try {

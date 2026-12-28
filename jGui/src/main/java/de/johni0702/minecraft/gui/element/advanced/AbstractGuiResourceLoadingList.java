@@ -63,7 +63,7 @@ public abstract class AbstractGuiResourceLoadingList
     private Consumer<Consumer<Supplier<U>>> onLoad;
     private Runnable onSelectionChanged;
     private Runnable onSelectionDoubleClicked;
-    private Thread loaderThread;
+    private int loads;
     private int tick;
 
     private Element selected;
@@ -87,16 +87,8 @@ public abstract class AbstractGuiResourceLoadingList
 
     @Override
     public void load() {
-        // Stop current loading
-        if (loaderThread != null) {
-            loaderThread.interrupt();
-            try {
-                loaderThread.join();
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return;
-            }
-        }
+        // Ignore everything that is still being loaded
+        final int id = ++loads;
 
         // Clear list
         resourcesQueue.clear();
@@ -107,7 +99,7 @@ public abstract class AbstractGuiResourceLoadingList
         onSelectionChanged();
 
         // Load new data
-        loaderThread = new Thread(new Runnable() {
+        Thread loaderThread = new Thread(new Runnable() {
             @Override
             public void run() {
                 try {
@@ -117,6 +109,7 @@ public abstract class AbstractGuiResourceLoadingList
                             resourcesQueue.offer(new Runnable() {
                                 @Override
                                 public void run() {
+                                    if (id != loads) return;
                                     resourcesPanel.addElements(null, new Element(obj.get()));
                                     resourcesPanel.sortElements();
                                 }
@@ -127,19 +120,21 @@ public abstract class AbstractGuiResourceLoadingList
                     resourcesQueue.offer(new Runnable() {
                         @Override
                         public void run() {
+                            if (id != loads) return;
                             getListPanel().removeElement(loadingElement);
                         }
                     });
                 }
             }
         });
+        getListPanel().removeElement(loadingElement);
         getListPanel().addElements(new VerticalLayout.Data(0.5), loadingElement);
         loaderThread.start();
     }
 
     @Override
     public void close() {
-        loaderThread.interrupt();
+        loads++;
     }
 
     public T onLoad(Consumer<Consumer<Supplier<U>>> function) {

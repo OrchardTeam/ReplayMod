@@ -85,13 +85,20 @@ public class PacketStream {
         return output.poll();
     }
 
+    /**
+     * Returns all packets which have already gone through every filter.
+     */
+    public Collection<PacketData> flush() {
+        List<PacketData> packets = new ArrayList<>(output);
+        output.clear();
+        return packets;
+    }
+
     public Collection<PacketData> end() throws IOException {
         for (int i = 0; i < filters.size(); i++) {
             end(i);
         }
-        List<PacketData> packets = new ArrayList<>(output);
-        output.clear();
-        return packets;
+        return flush();
     }
 
     private void process(PacketData packet, int index) throws IOException {

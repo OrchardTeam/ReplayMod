@@ -27,10 +27,8 @@ public class GuiReplaySettings extends AbstractGuiScreen<GuiReplaySettings> {
             }
         });
 
-        final GuiPanel allElements = new GuiPanel(this).setLayout(new HorizontalLayout().setSpacing(10));
-        GuiPanel leftColumn = new GuiPanel().setLayout(new VerticalLayout().setSpacing(4));
-        GuiPanel rightColumn = new GuiPanel().setLayout(new VerticalLayout().setSpacing(4));
-        allElements.addElements(new VerticalLayout.Data(0), leftColumn, rightColumn);
+        final GuiPanel leftColumn = new GuiPanel(this).setLayout(new VerticalLayout().setSpacing(4));
+        final GuiPanel rightColumn = new GuiPanel(this).setLayout(new VerticalLayout().setSpacing(4));
         HorizontalLayout.Data leftHorizontalData = new HorizontalLayout.Data(1);
         HorizontalLayout.Data rightHorizontalData = new HorizontalLayout.Data(0);
         int i = 0;
@@ -91,7 +89,8 @@ public class GuiReplaySettings extends AbstractGuiScreen<GuiReplaySettings> {
         setLayout(new CustomLayout<GuiReplaySettings>() {
             @Override
             protected void layout(GuiReplaySettings container, int width, int height) {
-                pos(allElements, width / 2 - 155, height / 6);
+                pos(leftColumn, width / 2 - 155, height / 6);
+                pos(rightColumn, width / 2 + 5, height / 6);
                 pos(doneButton, width / 2 - 100, height - 27);
             }
         });

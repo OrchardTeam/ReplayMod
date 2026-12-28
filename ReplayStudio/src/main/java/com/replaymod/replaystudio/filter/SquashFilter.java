@@ -83,6 +83,9 @@ public class SquashFilter extends StreamFilterBase {
     private final Map<Long, Chunk> chunks = new LinkedHashMap<>();
     private final Map<Long, Long> unloadedChunks = new HashMap<>();
 
+    private final Map<Long, Map<Integer, Integer>> looseBlocks = new LinkedHashMap<>();
+    private final Map<Integer, PacketData> destroyed = new LinkedHashMap<>();
+
     private long lastTimestamp;
 
     private boolean joined;
@@ -141,7 +144,12 @@ public class SquashFilter extends StreamFilterBase {
                 return false;
             case DESTROY_ENTITIES:
                 for (int i = in.readVarIntFromBuffer(); i > 0; i--) {
-                    entities.remove(in.readVarIntFromBuffer());
+                    int entity = in.readVarIntFromBuffer();
+                    entities.remove(entity);
+                    PacketBuffer out = packet(DESTROY_ENTITIES);
+                    out.writeVarIntToBuffer(1);
+                    out.writeVarIntToBuffer(entity);
+                    destroyed.put(entity, new PacketData(lastTimestamp, bytes(out)));
                 }
                 return false;
             case 0x1A: // Status
@@ -231,9 +239,9 @@ public class SquashFilter extends StreamFilterBase {
                 int mask = in.readShort() & 0xFFFF;
                 int length = in.readVarIntFromBuffer();
                 if (full && mask == 0) {
-                    if (chunks.remove(key(x, z)) == null) {
-                        unloadedChunks.put(key(x, z), lastTimestamp);
-                    }
+                    chunks.remove(key(x, z));
+                    looseBlocks.remove(key(x, z));
+                    unloadedChunks.put(key(x, z), lastTimestamp);
                 } else if (mask != 0) {
                     int sections = Integer.bitCount(mask);
                     boolean sky = (length - (full ? 256 : 0)) / sections >= 12288;
@@ -325,6 +333,8 @@ public class SquashFilter extends StreamFilterBase {
         currentWorld.clear();
         chunks.clear();
         unloadedChunks.clear();
+        looseBlocks.clear();
+        destroyed.clear();
         currentWindow.clear();
         entities.clear();
     }
@@ -335,13 +345,20 @@ public class SquashFilter extends StreamFilterBase {
 
     private Chunk chunk(int x, int z) {
         unloadedChunks.remove(key(x, z));
-        return chunks.computeIfAbsent(key(x, z), key -> new Chunk(x, z));
+        Chunk chunk = chunks.computeIfAbsent(key(x, z), key -> new Chunk(x, z));
+        Map<Integer, Integer> blocks = looseBlocks.remove(key(x, z));
+        if (blocks != null) {
+            chunk.blocks.putAll(blocks);
+        }
+        return chunk;
     }
 
     private void updateBlock(int x, int y, int z, int state) {
         Chunk chunk = chunks.get(key(x >> 4, z >> 4));
-        if (chunk != null && y >= 0 && y < 256) {
-            chunk.blocks.put(y << 8 | (z & 15) << 4 | x & 15, state);
+        if (y >= 0 && y < 256) {
+            Map<Integer, Integer> blocks = chunk != null ? chunk.blocks
+                    : looseBlocks.computeIfAbsent(key(x >> 4, z >> 4), key -> new LinkedHashMap<>());
+            blocks.put(y << 8 | (z & 15) << 4 | x & 15, state);
         }
     }
 
@@ -390,8 +407,12 @@ public class SquashFilter extends StreamFilterBase {
         for (Chunk chunk : chunks.values()) {
             chunk.write(stream, timestamp);
         }
+        for (Map.Entry<Long, Map<Integer, Integer>> e : looseBlocks.entrySet()) {
+            writeBlocks(stream, timestamp, (int) (e.getKey() >> 32), (int) (long) e.getKey(), e.getValue());
+        }
 
         List<PacketData> result = new ArrayList<>(unhandled);
+        result.addAll(destroyed.values());
         result.addAll(currentWorld);
         result.addAll(currentWindow);
         if (mainInventory != null) {
@@ -419,13 +440,16 @@ public class SquashFilter extends StreamFilterBase {
                 result.add(new PacketData(entity.lastTimestamp, bytes(out)));
                 continue;
             }
-            while (entity.dx != 0 || entity.dy != 0 || entity.dz != 0) {
-                int mx = within(entity.dx);
-                int my = within(entity.dy);
-                int mz = within(entity.dz);
-                entity.dx -= mx;
-                entity.dy -= my;
-                entity.dz -= mz;
+            int dx = entity.dx;
+            int dy = entity.dy;
+            int dz = entity.dz;
+            while (dx != 0 || dy != 0 || dz != 0) {
+                int mx = within(dx);
+                int my = within(dy);
+                int mz = within(dz);
+                dx -= mx;
+                dy -= my;
+                dz -= mz;
                 PacketBuffer out = packet(ENTITY_MOVE);
                 out.writeVarIntToBuffer(e.getKey());
                 out.writeByte(mx);
@@ -468,6 +492,19 @@ public class SquashFilter extends StreamFilterBase {
 
     private static void add(PacketStream stream, long timestamp, PacketBuffer out) throws IOException {
         stream.insert(new PacketData(timestamp, bytes(out)));
+    }
+
+    private static void writeBlocks(PacketStream stream, long timestamp, int x, int z, Map<Integer, Integer> blocks) throws IOException {
+        for (Map.Entry<Integer, Integer> e : blocks.entrySet()) {
+            int pos = e.getKey();
+            long bx = (x << 4) + (pos & 15);
+            long by = pos >> 8;
+            long bz = (z << 4) + (pos >> 4 & 15);
+            PacketBuffer out = packet(BLOCK_CHANGE);
+            out.writeLong((bx & 0x3FFFFFF) << 38 | by << 26 | bz & 0x3FFFFFF);
+            out.writeVarIntToBuffer(e.getValue());
+            add(stream, timestamp, out);
+        }
     }
 
     private static class Chunk {
@@ -542,16 +579,7 @@ public class SquashFilter extends StreamFilterBase {
             out.writeVarIntToBuffer(bytes.length);
             out.writeBytes(bytes);
             add(stream, timestamp, out);
-            for (Map.Entry<Integer, Integer> e : blocks.entrySet()) {
-                int pos = e.getKey();
-                long bx = (x << 4) + (pos & 15);
-                long by = pos >> 8;
-                long bz = (z << 4) + (pos >> 4 & 15);
-                out = packet(BLOCK_CHANGE);
-                out.writeLong((bx & 0x3FFFFFF) << 38 | by << 26 | bz & 0x3FFFFFF);
-                out.writeVarIntToBuffer(e.getValue());
-                add(stream, timestamp, out);
-            }
+            writeBlocks(stream, timestamp, x, z, blocks);
         }
     }
 }

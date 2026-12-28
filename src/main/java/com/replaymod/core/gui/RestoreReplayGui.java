@@ -1,25 +1,45 @@
 package com.replaymod.core.gui;
 
+import com.replaymod.editor.gui.MarkerProcessor;
 import com.replaymod.replaystudio.PacketData;
+import com.replaymod.editor.gui.MarkerProcessor;
 import com.replaymod.replaystudio.io.ReplayInputStream;
+import com.replaymod.editor.gui.MarkerProcessor;
 import com.replaymod.replaystudio.io.ReplayOutputStream;
+import com.replaymod.editor.gui.MarkerProcessor;
 import com.replaymod.replaystudio.replay.ReplayFile;
+import com.replaymod.editor.gui.MarkerProcessor;
 import com.replaymod.replaystudio.replay.ReplayMetaData;
+import com.replaymod.editor.gui.MarkerProcessor;
 import com.replaymod.replaystudio.replay.ZipReplayFile;
+import com.replaymod.editor.gui.MarkerProcessor;
 import com.replaymod.replaystudio.studio.ReplayStudio;
+import com.replaymod.editor.gui.MarkerProcessor;
 import de.johni0702.minecraft.gui.container.AbstractGuiScreen;
+import com.replaymod.editor.gui.MarkerProcessor;
 import de.johni0702.minecraft.gui.container.GuiPanel;
+import com.replaymod.editor.gui.MarkerProcessor;
 import de.johni0702.minecraft.gui.container.GuiScreen;
+import com.replaymod.editor.gui.MarkerProcessor;
 import de.johni0702.minecraft.gui.element.GuiButton;
+import com.replaymod.editor.gui.MarkerProcessor;
 import de.johni0702.minecraft.gui.element.GuiLabel;
+import com.replaymod.editor.gui.MarkerProcessor;
 import de.johni0702.minecraft.gui.layout.CustomLayout;
+import com.replaymod.editor.gui.MarkerProcessor;
 import de.johni0702.minecraft.gui.layout.HorizontalLayout;
+import com.replaymod.editor.gui.MarkerProcessor;
 import de.johni0702.minecraft.gui.layout.VerticalLayout;
 
+import com.replaymod.editor.gui.MarkerProcessor;
 import com.replaymod.eagler.File;
+import com.replaymod.editor.gui.MarkerProcessor;
 import java.io.EOFException;
+import com.replaymod.editor.gui.MarkerProcessor;
 import java.io.IOException;
+import com.replaymod.editor.gui.MarkerProcessor;
 import java.util.ArrayList;
+import com.replaymod.editor.gui.MarkerProcessor;
 import java.util.List;
 
 public class RestoreReplayGui extends AbstractGuiScreen<RestoreReplayGui> {
@@ -69,6 +89,7 @@ public class RestoreReplayGui extends AbstractGuiScreen<RestoreReplayGui> {
                 }
                 replayFile.save();
                 replayFile.close();
+                MarkerProcessor.apply(file);
             } catch (IOException e) {
                 e.printStackTrace();
             }

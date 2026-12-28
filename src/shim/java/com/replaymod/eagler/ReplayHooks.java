@@ -18,6 +18,7 @@ import com.replaymod.recording.handler.RecordingEventHandler;
 import com.replaymod.recording.packet.PacketListener;
 import com.replaymod.replay.ReplayHandler;
 import com.replaymod.replay.ReplayModReplay;
+import com.replaymod.replay.Setting;
 import com.replaymod.replay.camera.CameraEntity;
 import net.lax1dude.eaglercraft.v1_8.EaglercraftUUID;
 import net.lax1dude.eaglercraft.v1_8.socket.EaglercraftNetworkManager;
@@ -97,6 +98,10 @@ public class ReplayHooks {
 
     public static boolean isReplay() {
         return ReplayModReplay.instance.getReplayHandler() != null;
+    }
+
+    public static boolean hidesHud() {
+        return isReplay() && !ReplayMod.instance.getSettingsRegistry().get(Setting.SHOW_HUD);
     }
 
     public static boolean isHidden(Entity entity) {

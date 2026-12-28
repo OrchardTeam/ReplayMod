@@ -212,16 +212,22 @@ public class PacketListener {
     }
 
     public void addMarker() {
+        addMarker(null, (int) getCurrentDuration());
+    }
+
+    public void addMarker(String name, int timestamp) {
         Entity view = Minecraft.getMinecraft().getRenderViewEntity();
-        int timestamp = (int) (System.currentTimeMillis() - startTime);
 
         Marker marker = new Marker();
         marker.setTime(timestamp);
-        marker.setX(view.posX);
-        marker.setY(view.posY);
-        marker.setZ(view.posZ);
-        marker.setYaw(view.rotationYaw);
-        marker.setPitch(view.rotationPitch);
+        marker.setName(name);
+        if (view != null) {
+            marker.setX(view.posX);
+            marker.setY(view.posY);
+            marker.setZ(view.posZ);
+            marker.setYaw(view.rotationYaw);
+            marker.setPitch(view.rotationPitch);
+        }
         // Roll is always 0
         try {
             Set<Marker> markers = replayFile.getMarkers().or(HashSet::new);
@@ -231,6 +237,10 @@ public class PacketListener {
             logger.error("Writing markers:");
             logger.error(e);
         }
+    }
+
+    public long getCurrentDuration() {
+        return lastSentPacket;
     }
 
     public void setServerWasPaused() {

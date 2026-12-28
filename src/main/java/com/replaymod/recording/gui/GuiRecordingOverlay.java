@@ -22,10 +22,12 @@ import static com.replaymod.core.ReplayMod.TEXTURE_SIZE;
 public class GuiRecordingOverlay implements EventListener {
     private final Minecraft mc;
     private final SettingsRegistry settingsRegistry;
+    private final GuiRecordingControls guiControls;
 
-    public GuiRecordingOverlay(Minecraft mc, SettingsRegistry settingsRegistry) {
+    public GuiRecordingOverlay(Minecraft mc, SettingsRegistry settingsRegistry, GuiRecordingControls guiControls) {
         this.mc = mc;
         this.settingsRegistry = settingsRegistry;
+        this.guiControls = guiControls;
     }
 
     public void register() {
@@ -42,9 +44,10 @@ public class GuiRecordingOverlay implements EventListener {
      */
     public void renderRecordingIndicator(RenderGameOverlayEvent.Post event) {
         if (event.type != RenderGameOverlayEvent.ElementType.ALL) return;
+        if (guiControls.isStopped()) return;
         if (settingsRegistry.get(Setting.INDICATOR)) {
             FontRenderer fontRenderer = mc.fontRendererObj;
-            fontRenderer.drawString(I18n.format("replaymod.gui.recording").toUpperCase(), 30, 34 - (fontRenderer.FONT_HEIGHT / 2), 0xffffffff);
+            fontRenderer.drawString(I18n.format(guiControls.isPaused() ? "replaymod.gui.paused" : "replaymod.gui.recording").toUpperCase(), 30, 34 - (fontRenderer.FONT_HEIGHT / 2), 0xffffffff);
             mc.getTextureManager().bindTexture(TEXTURE);
             GlStateManager.resetColor();
             GlStateManager.enableAlpha();

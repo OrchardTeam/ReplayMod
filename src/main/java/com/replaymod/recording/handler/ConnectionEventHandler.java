@@ -7,6 +7,8 @@ import com.replaymod.core.ReplayMod;
 import com.replaymod.core.utils.ModCompat;
 import com.replaymod.core.utils.Utils;
 import com.replaymod.recording.Setting;
+import com.replaymod.editor.gui.MarkerProcessor;
+import com.replaymod.recording.gui.GuiRecordingControls;
 import com.replaymod.recording.gui.GuiRecordingOverlay;
 import com.replaymod.recording.packet.PacketListener;
 import com.replaymod.replaystudio.replay.ReplayFile;
@@ -20,6 +22,7 @@ import net.lax1dude.eaglercraft.v1_8.log4j.Logger;
 import com.replaymod.eagler.File;
 import com.replaymod.eagler.ReplayHooks;
 import net.lax1dude.eaglercraft.v1_8.socket.EaglercraftNetworkManager;
+import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 
@@ -38,6 +41,8 @@ public class ConnectionEventHandler implements EventListener {
     private RecordingEventHandler recordingEventHandler;
     private PacketListener packetListener;
     private GuiRecordingOverlay guiOverlay;
+    private GuiRecordingControls guiControls;
+    private File currentFile;
 
     public ConnectionEventHandler(Logger logger, ReplayMod core) {
         this.logger = logger;
@@ -72,7 +77,7 @@ public class ConnectionEventHandler implements EventListener {
             File folder = core.getReplayFolder();
 
             String name = sdf.format(Calendar.getInstance().getTime());
-            File currentFile = new File(folder, Utils.replayNameToFileName(name));
+            currentFile = new File(folder, Utils.replayNameToFileName(name));
             ReplayFile replayFile = new ZipReplayFile(new ReplayStudio(), currentFile);
 
             replayFile.writeModInfo(ModCompat.getInstalledNetworkMods());
@@ -88,10 +93,18 @@ public class ConnectionEventHandler implements EventListener {
             recordingEventHandler = new RecordingEventHandler(packetListener);
             recordingEventHandler.register();
 
-            guiOverlay = new GuiRecordingOverlay(mc, core.getSettingsRegistry());
+            boolean autoStart = core.getSettingsRegistry().get(Setting.AUTO_START_RECORDING);
+            guiControls = new GuiRecordingControls(core, packetListener, autoStart);
+            guiControls.register();
+
+            guiOverlay = new GuiRecordingOverlay(mc, core.getSettingsRegistry(), guiControls);
             guiOverlay.register();
 
-            core.printInfoToChat("replaymod.chat.recordingstarted");
+            if (autoStart) {
+                core.printInfoToChat("replaymod.chat.recordingstarted");
+            } else {
+                packetListener.addMarker(MarkerProcessor.MARKER_NAME_START_CUT, 0);
+            }
         } catch(Exception e) {
             e.printStackTrace();
             core.printWarningToChat("replaymod.chat.recordingfailed");
@@ -102,11 +115,19 @@ public class ConnectionEventHandler implements EventListener {
         if (packetListener != null) {
             guiOverlay.unregister();
             guiOverlay = null;
+            guiControls.unregister();
+            guiControls = null;
             recordingEventHandler.unregister();
             recordingEventHandler = null;
             PacketListener listener = packetListener;
             packetListener = null;
             listener.channelInactive();
+            try {
+                MarkerProcessor.apply(currentFile);
+            } catch (IOException e) {
+                logger.error("Cutting replay file:");
+                logger.error(e);
+            }
         }
     }
 
