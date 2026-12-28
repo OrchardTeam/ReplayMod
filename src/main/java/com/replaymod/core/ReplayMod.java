@@ -1,0 +1,199 @@
+package com.replaymod.core;
+
+import com.replaymod.render.utils.SoundHandler;
+import net.minecraftforge.fml.common.eventhandler.EventPriority;
+import net.minecraftforge.fml.common.eventhandler.EventListener;
+import net.minecraftforge.fml.common.eventhandler.Event;
+import com.replaymod.core.gui.GuiReplaySettings;
+import com.replaymod.core.gui.RestoreReplayGui;
+import com.replaymod.core.handler.MainMenuHandler;
+import com.replaymod.core.utils.OpenGLUtils;
+import com.replaymod.replaystudio.util.I18n;
+import de.johni0702.minecraft.gui.container.GuiScreen;
+import lombok.Getter;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.settings.GameSettings;
+import net.minecraft.crash.CrashReport;
+import net.minecraft.crash.CrashReportCategory;
+import net.minecraft.util.ChatComponentText;
+import net.minecraft.util.ChatComponentTranslation;
+import net.minecraft.util.ChatStyle;
+import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.IChatComponent;
+import net.minecraft.util.ResourceLocation;
+import net.minecraftforge.common.config.Configuration;
+import net.minecraftforge.fml.common.FMLCommonHandler;
+import net.minecraftforge.fml.common.eventhandler.EventBus;
+import net.minecraftforge.fml.common.gameevent.TickEvent;
+
+import com.replaymod.eagler.File;
+import java.io.IOException;
+import java.util.List;
+
+public class ReplayMod {
+
+    public static String getMinecraftVersion() {
+        return "1.8.8";
+    }
+
+    public static final String MOD_ID = "replaymod";
+
+    public static final ResourceLocation TEXTURE = new ResourceLocation("replaymod", "replay_gui.png");
+    public static final int TEXTURE_SIZE = 256;
+
+    private static final Minecraft mc = Minecraft.getMinecraft();
+
+    @Deprecated
+    public static Configuration config;
+    private final KeyBindingRegistry keyBindingRegistry = new KeyBindingRegistry();
+    private final SettingsRegistry settingsRegistry = new SettingsRegistry();
+
+    public static SoundHandler soundHandler = new SoundHandler();
+
+    public static ReplayMod instance = new ReplayMod();
+
+    public KeyBindingRegistry getKeyBindingRegistry() {
+        return keyBindingRegistry;
+    }
+
+    public SettingsRegistry getSettingsRegistry() {
+        return settingsRegistry;
+    }
+
+    public File getReplayFolder() throws IOException {
+        String path = getSettingsRegistry().get(Setting.RECORDING_PATH);
+        return new File(path.startsWith("./") ? path.substring(2) : path);
+    }
+
+    public void preInit() {
+        // Initialize the static OpenGL info field from the minecraft main thread
+        // Unfortunately lwjgl uses static methods so we have to make use of magic init calls as well
+        OpenGLUtils.init();
+
+        I18n.setI18n(net.minecraft.client.resources.I18n::format);
+
+        config = new Configuration("replaymod");
+        config.load();
+        settingsRegistry.setConfiguration(config);
+    }
+
+    public void init() {
+        getSettingsRegistry().register(Setting.ALL);
+
+        new MainMenuHandler().register();
+
+        FMLCommonHandler.instance().bus().register(keyBindingRegistry);
+
+        getKeyBindingRegistry().registerKeyBinding("replaymod.input.settings", 0, () -> {
+            new GuiReplaySettings(null, settingsRegistry).display();
+        });
+    }
+
+    public void postInit() throws IOException {
+        settingsRegistry.save(); // Save default values to disk
+
+
+        runLater(() -> {
+            // Cleanup deleted corrupted replays
+            try {
+                File[] files = getReplayFolder().listFiles();
+                if (files != null) {
+                    for (File file : files) {
+                        if (file.isDirectory() && file.getName().endsWith(".mcpr.del")) {
+                            if (true) {
+                                file.deleteAll();
+                            }
+                        }
+                    }
+                }
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
+
+            // Restore corrupted replays
+            try {
+                File[] files = getReplayFolder().listFiles();
+                if (files != null) {
+                    for (File file : files) {
+                        if (file.isDirectory() && file.getName().endsWith(".mcpr.tmp")) {
+                            File origFile = new File(file.getParentFile(), file.getName().substring(0, file.getName().length() - ".tmp".length()));
+                            new RestoreReplayGui(GuiScreen.wrap(mc.currentScreen), origFile).display();
+                        }
+                    }
+                }
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
+        });
+    }
+
+    /**
+     * Set when the currently running code has been scheduled by runLater.
+     * If this is the case, subsequent calls to runLater have to be delayed until all scheduled tasks have been
+     * processed, otherwise a livelock may occur.
+     */
+    private boolean inRunLater = false;
+
+    public void runLater(Runnable runnable) {
+        if (inRunLater) {
+            EventBus bus = FMLCommonHandler.instance().bus();
+            bus.register(new EventListener() {
+                public void onRenderTick(TickEvent.RenderTickEvent event) {
+                    if (event.phase == TickEvent.Phase.START) {
+                        runLater(runnable);
+                        bus.unregister(this);
+                    }
+                }
+
+                @Override
+                public void onEvent(Event event, EventPriority priority) {
+                    if (event instanceof TickEvent.RenderTickEvent && priority == EventPriority.NORMAL) {
+                        onRenderTick((TickEvent.RenderTickEvent) event);
+                    }
+                }
+            });
+            return;
+        }
+        mc.addScheduledTask(() -> {
+            inRunLater = true;
+            try {
+                runnable.run();
+            } finally {
+                inRunLater = false;
+            }
+        });
+    }
+
+    public String getVersion() {
+        return "2.1.0";
+    }
+
+
+    public Minecraft getMinecraft() {
+        return mc;
+    }
+
+    public void printInfoToChat(String message, Object... args) {
+        printToChat(false, message, args);
+    }
+
+    public void printWarningToChat(String message, Object... args) {
+        printToChat(true, message, args);
+    }
+
+    private void printToChat(boolean warning, String message, Object... args) {
+        if (getSettingsRegistry().get(Setting.NOTIFICATIONS)) {
+            // Some nostalgia: "§8[§6Replay Mod§8]§r Your message goes here"
+            ChatStyle coloredDarkGray = new ChatStyle().setColor(EnumChatFormatting.DARK_GRAY);
+            ChatStyle coloredGold = new ChatStyle().setColor(EnumChatFormatting.GOLD);
+            IChatComponent text = new ChatComponentText("[").setChatStyle(coloredDarkGray)
+                    .appendSibling(new ChatComponentTranslation("replaymod.title").setChatStyle(coloredGold))
+                    .appendSibling(new ChatComponentText("] "))
+                    .appendSibling(new ChatComponentTranslation(message, args).setChatStyle(new ChatStyle()
+                            .setColor(warning ? EnumChatFormatting.RED : EnumChatFormatting.DARK_GREEN)));
+            // Send message to chat GUI
+            // The ingame GUI is initialized at startup, therefore this is possible before the client is connected
+            mc.ingameGUI.getChatGUI().printChatMessage(text);
+        }
+    }
+}
